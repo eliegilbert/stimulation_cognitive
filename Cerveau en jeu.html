@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerveau en jeu – Stimulation cognitive</title>
+<style>
+:root{--bg:#0e1b1f;--panel:#16292f;--ink:#f2efe6;--mute:#9fb3b5;--ball:#ff7a1a;--line:#2d454c}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Bahnschrift,"DIN Alternate","Arial Narrow","Helvetica Neue",Arial,sans-serif;font-size:18px}
+button,input,select{font:inherit;color:inherit}
+.screen{display:none;min-height:100%}
+.screen.on{display:block}
+.wrap{max-width:760px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:clamp(34px,6vw,60px);margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 32px}
+/* accueil */
+.cards{display:grid;gap:16px}
+.card{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:20px;text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:18px 22px;cursor:pointer}
+.card:hover,.card:focus-visible{border-color:var(--ball);outline:none}
+.card .ex{font-size:44px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card b{display:block;font-size:22px;margin-bottom:4px}
+.card span{color:var(--mute);font-size:16px}
+/* configuration */
+.back{background:none;border:0;color:var(--mute);cursor:pointer;padding:8px 0;margin-bottom:12px}
+.back:hover{color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1.2fr;gap:12px 20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row>label,.row>.lbl{color:var(--mute)}
+.ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ctl output{min-width:58px;font-weight:700}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--ball);height:32px}
+input[type=number],select{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:8px 10px;width:90px}
+select{width:auto}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--ball)}
+.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin-right:12px}
+.row.one{grid-template-columns:1fr}
+.row.one .chk{margin:0}
+#err{color:#ff8a7a;min-height:28px;margin:14px 0 0}
+.go{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}
+.btn{border:2px solid var(--line);background:var(--panel);border-radius:10px;padding:12px 22px;cursor:pointer;font-weight:700}
+.btn:hover,.btn:focus-visible{border-color:var(--ball);outline:none}
+.btn.main{background:var(--ball);border-color:var(--ball);color:#1a0d00;font-size:22px;padding:14px 40px}
+/* exercice */
+#ex{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;overflow:hidden}
+#ex.on{display:flex}
+#ex.idle{cursor:none}
+#disp{font-weight:800;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);user-select:none}
+.sw{width:110px;height:60px;border-radius:10px;background:#35d07f}
+#bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;padding:8px;background:rgba(22,41,47,.92);border-radius:12px;transition:opacity .3s}
+#ex.idle:not(.paused) #bar{opacity:0;pointer-events:none}
+#bar button{background:none;border:2px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:16px}
+#bar button:hover,#bar button:focus-visible{border-color:var(--ball);outline:none}
+@media(max-width:560px){.card{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+  <div class="wrap">
+    <h1>Cerveau en jeu</h1>
+    <p class="sub">Calcul mental et décision rapide. Choisissez un exercice, réglez-le, puis lancez-le sur le grand écran.</p>
+    <div class="cards">
+      <button class="card" data-mode="1"><div class="ex"><div class="sw"></div></div><div><b>Couleurs</b><span>L’écran entier change de couleur. Quelle est-elle ?</span></div></button>
+      <button class="card" data-mode="2"><div class="ex">27</div><div><b>Pair ou impair</b><span>Un nombre s’affiche : pair ou impair ?</span></div></button>
+      <button class="card" data-mode="3"><div class="ex">14 + 9</div><div><b>Calcul mental</b><span>Le résultat de l’opération est-il pair ou impair ?</span></div></button>
+      <button class="card" data-mode="4"><div class="ex" style="color:#4aa3ff">14 + 9</div><div><b>Calcul + couleur</b><span>Pair ou impair, et en plus la couleur de l’écriture.</span></div></button>
+      <button class="card" data-mode="5"><div class="ex" style="color:#ff5a4f">BLEU</div><div><b>Effet Stroop</b><span>Répondre à la couleur de l’écriture, pas au mot lu.</span></div></button>
+    </div>
+  </div>
+</section>
+
+<section id="cfg" class="screen">
+  <div class="wrap">
+    <button class="back" id="toHome">← Menu</button>
+    <h1 id="cfgTitle"></h1>
+    <p class="sub" id="cfgSub"></p>
+    <form id="form" onsubmit="return false"></form>
+    <p id="err" role="alert"></p>
+    <div class="go">
+      <button class="btn main" id="launch">Lancer</button>
+      <button class="btn" id="fsCfg">Plein écran</button>
+    </div>
+    <p class="sub" style="margin-top:28px;font-size:15px">Raccourcis : Espace = lancer / pause · Flèches = précédent / suivant · F = plein écran · Échap = quitter.</p>
+  </div>
+</section>
+
+<section id="ex">
+  <div id="disp"></div>
+  <div id="bar">
+    <button id="bPrev" title="Précédent (←)">◀</button>
+    <button id="bPause" title="Espace" style="min-width:110px">Pause</button>
+    <button id="bNext" title="Suivant (→)">▶</button>
+    <button id="bFs" title="F">Plein écran</button>
+    <button id="bCfg">Réglages</button>
+    <button id="bMenu">Menu</button>
+  </div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const COL={rouge:'#ff5a4f',bleu:'#4aa3ff',vert:'#35d07f',jaune:'#ffd400',orange:'#ff8a1f',violet:'#b46bff'};
+const PRE={facile:{amin:1,amax:20,mmin:2,mmax:6},moyen:{amin:5,amax:50,mmin:2,mmax:9},difficile:{amin:10,amax:99,mmin:3,mmax:12}};
+const B={trans:.3,size:100,fs:true};
+const C4=['rouge','bleu','vert','jaune'],OP3=['+','-','×'];
+const DEF={
+  1:{...B,cols:Object.keys(COL),rand:true,dur:2},
+  2:{...B,min:1,max:99,dur:2.5},
+  3:{...B,ops:OP3,diff:'facile',...PRE.facile,dur:3.5},
+  4:{...B,ops:OP3,diff:'facile',...PRE.facile,cols:C4,dur:4},
+  5:{...B,words:C4,cols:C4,cong:20,dur:2.5}
+};
+const NAMES={1:['Couleurs','Une couleur unie en plein écran, qui change à chaque intervalle.'],
+  2:['Pair ou impair','Un nombre à la fois. Pair = choix 1, impair = choix 2.'],
+  3:['Calcul mental','Une opération à la fois. Résultat pair = choix 1, impair = choix 2.'],
+  4:['Calcul + couleur','Résultat pair ou impair, et couleur de l’écriture.'],
+  5:['Effet Stroop','Répondre à la couleur de l’écriture, pas au mot affiché.']};
+
+/* ---------- réglages ---------- */
+let S=JSON.parse(JSON.stringify(DEF));
+try{const o=JSON.parse(localStorage.getItem('cej-v2'));if(o)for(const m in S)Object.assign(S[m],o[m]||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('cej-v2',JSON.stringify(S))}catch(e){}};
+
+const COMMON=[
+  {t:'range',k:'trans',l:'Pause entre deux affichages',min:0,max:2,step:.1,u:' s'},
+  {t:'range',k:'size',l:'Taille d’affichage',min:50,max:100,step:5,u:' %'},
+  {t:'chk1',k:'fs',l:'Passer en plein écran au lancement'}];
+const DUR=max=>({t:'range',k:'dur',l:'Durée d’affichage',min:1,max,step:.5,u:' s'});
+const OPS={t:'grp',k:'ops',l:'Opérations',opts:[['+','Addition +'],['-','Soustraction −'],['×','Multiplication ×']]};
+const DIFF={t:'sel',k:'diff',l:'Difficulté',opts:[['facile','Facile'],['moyen','Intermédiaire'],['difficile','Difficile']]};
+const RNG=[{t:'pair',l:'Plage des additions et soustractions',a:'amin',b:'amax'},{t:'pair',l:'Plage des tables de multiplication',a:'mmin',b:'mmax'}];
+const CAP=Object.keys(COL).map(c=>[c,c[0].toUpperCase()+c.slice(1)]);
+const COLS={t:'grp',k:'cols',l:'Couleurs actives',opts:CAP};
+const WORDS={t:'grp',k:'words',l:'Mots utilisés',opts:CAP};
+const RAND={t:'chk1',k:'rand',l:'Ordre aléatoire (sinon, ordre fixe)'};
+const CONG={t:'range',k:'cong',l:'Part de situations congruentes (mot = couleur)',min:0,max:100,step:10,u:' %'};
+const F={1:[COLS,RAND,DUR(5),COMMON[0],COMMON[2]],
+  2:[{t:'pair',l:'Plage des nombres',a:'min',b:'max'},DUR(4),...COMMON],
+  3:[OPS,DIFF,...RNG,DUR(5),...COMMON],
+  4:[OPS,DIFF,...RNG,COLS,DUR(5),...COMMON],
+  5:[WORDS,COLS,CONG,DUR(5),...COMMON]};
+
+const fmt=v=>String(v).replace('.',',');
+function rowHTML(f,s){
+  let c;
+  if(f.t=='range')c=`<input type="range" data-k="${f.k}" data-u="${f.u}" min="${f.min}" max="${f.max}" step="${f.step}" value="${s[f.k]}"><output>${fmt(s[f.k])}${f.u}</output>`;
+  else if(f.t=='sel')c=`<select data-k="${f.k}">${f.opts.map(o=>`<option value="${o[0]}"${s[f.k]==o[0]?' selected':''}>${o[1]}</option>`).join('')}</select>`;
+  else if(f.t=='pair')c=`de <input type="number" min="0" max="999" data-k="${f.a}" value="${s[f.a]}"> à <input type="number" min="0" max="999" data-k="${f.b}" value="${s[f.b]}">`;
+  else if(f.t=='grp')c=f.opts.map(o=>`<label class="chk"><input type="checkbox" data-g="${f.k}" value="${o[0]}"${s[f.k].includes(o[0])?' checked':''}><span${COL[o[0]]?` style="color:${COL[o[0]]};font-weight:800"`:''}>${o[1]}</span></label>`).join('');
+  else return `<div class="row one"><label class="chk"><input type="checkbox" data-k="${f.k}"${s[f.k]?' checked':''}>${f.l}</label></div>`;
+  return `<div class="row"><div class="lbl">${f.l}</div><div class="ctl">${c}</div></div>`;
+}
+
+let cur=1;
+function screen(id){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id==id));$('#ex').classList.toggle('on',id=='ex')}
+function openCfg(m){
+  cur=m;$('#cfgTitle').textContent=NAMES[m][0];$('#cfgSub').textContent=NAMES[m][1];$('#err').textContent='';
+  $('#form').innerHTML=F[m].map(f=>rowHTML(f,S[m])).join('');
+  screen('cfg');
+}
+document.querySelectorAll('.card').forEach(b=>b.onclick=()=>openCfg(+b.dataset.mode));
+$('#toHome').onclick=()=>screen('home');
+$('#form').addEventListener('input',e=>{
+  const t=e.target,s=S[cur];
+  if(t.dataset.g){s[t.dataset.g]=[...$('#form').querySelectorAll(`[data-g="${t.dataset.g}"]:checked`)].map(x=>x.value)}
+  else if(t.dataset.k){
+    const k=t.dataset.k;
+    s[k]=t.type=='checkbox'?t.checked:t.tagName=='SELECT'?t.value:+t.value;
+    if(t.type=='range')t.nextElementSibling.textContent=fmt(t.value)+t.dataset.u;
+    if(k=='diff'){Object.assign(s,PRE[t.value]);openCfg(cur)}
+  }
+  save();
+});
+
+/* ---------- génération ---------- */
+let E=null;
+function parity(){if(!E.bag.length)E.bag=Math.random()<.5?[0,1]:[1,0];return E.bag.pop()}
+function remember(k,cap){E.recent.push(k);if(E.recent.length>cap)E.recent.shift()}
+function genNum(s,p){
+  const lo=Math.min(s.min,s.max),hi=Math.max(s.min,s.max),cap=Math.min(6,Math.floor((hi-lo+1)/4));
+  let n;
+  for(let t=0;t<100;t++){n=ri(lo,hi);if(n%2!==p)n=n+1<=hi?n+1:Math.max(lo,n-1);if(!E.recent.includes(n))break}
+  remember(n,cap);
+  return{text:String(n),ans:p?'IMPAIR':'PAIR'};
+}
+function genOp(s,p){
+  let r,best;
+  for(let t=0;t<400;t++){
+    const op=pick(s.ops);let a,b;
+    if(op=='×'){a=ri(s.mmin,s.mmax);b=ri(s.mmin,s.mmax)}
+    else{a=ri(s.amin,s.amax);b=ri(s.amin,s.amax);if(op=='-'&&b>a)[a,b]=[b,a]}
+    const v=op=='×'?a*b:op=='+'?a+b:a-b;
+    const k=op+(op=='-'?a+','+b:Math.min(a,b)+','+Math.max(a,b));
+    r={text:`${a} ${op=='-'?'−':op} ${b}`,ans:`${v%2?'IMPAIR':'PAIR'} (${v})`,k};
+    if(v%2==p){if(!E.recent.includes(k)){remember(k,12);return r}best=best||r}
+  }
+  r=best||r;remember(r.k,12);return r;
+}
+function pickCol(pool){
+  const l=E.lastCols;
+  if(l.length==2&&l[0]==l[1]&&pool.length>1)pool=pool.filter(c=>c!=l[0]);
+  const c=pick(pool);E.lastCols=[l[l.length-1],c].filter(Boolean);return c;
+}
+function genColor(s){
+  const c=s.rand?pick(s.cols.length>1?s.cols.filter(x=>x!=E.last):s.cols):s.cols[E.n%s.cols.length];
+  E.n++;E.last=c;
+  return{bg:COL[c]};
+}
+function genStroop(s){
+  const cong=Math.random()*100<s.cong;
+  let w,ink,k;
+  for(let t=0;t<200;t++){
+    w=pick(s.words);ink=null;
+    const pool=s.cols.filter(c=>cong?c==w:c!=w);
+    if(!pool.length)continue;
+    ink=pick(pool);k=w+ink;
+    if(!E.recent.includes(k)||t>100)break;
+  }
+  if(!ink){w=pick(s.words);ink=pick(s.cols);k=w+ink}
+  remember(k,4);
+  return{text:w.toUpperCase(),color:COL[ink]};
+}
+function gen(){
+  const s=E.s,m=E.mode;
+  if(m==1)return genColor(s);
+  if(m==5)return genStroop(s);
+  const p=parity();
+  if(m==2)return genNum(s,p);
+  const it=genOp(s,p);
+  if(m==4)it.color=COL[pickCol(s.cols)];
+  return it;
+}
+
+/* ---------- exercice ---------- */
+const disp=$('#disp');
+function fit(){
+  const n=disp.textContent.length||1,sc=E?E.s.size/100:1;
+  disp.style.fontSize=Math.min(innerHeight*.62,innerWidth*.94/(n*.62))*sc+'px';
+}
+function draw(it){disp.textContent=it.text||'';disp.style.color=it.color||'';$('#ex').style.background=it.bg||'';fit()}
+function blank(){disp.textContent='';$('#ex').style.background=''}
+function nav(d){
+  if(!E)return;
+  clearTimeout(E.t);
+  if(d>0){
+    if(E.i<E.h.length-1)E.i++;
+    else{E.h.push(gen());if(E.h.length>200)E.h.shift();E.i=E.h.length-1}
+  }else if(d<0&&E.i>0)E.i--;
+  if(E.i<0)return;
+  draw(E.h[E.i]);
+  if(!E.paused)E.t=setTimeout(()=>{blank();E.t=setTimeout(()=>nav(1),E.s.trans*1000)},E.s.dur*1000);
+}
+function togglePause(){
+  if(!E)return;
+  E.paused=!E.paused;
+  $('#ex').classList.toggle('paused',E.paused);
+  $('#bPause').textContent=E.paused?'Reprendre':'Pause';
+  if(E.paused){clearTimeout(E.t);if(!disp.textContent&&E.i>=0)draw(E.h[E.i])}
+  else E.i<0?nav(1):nav(0);
+  wake();
+}
+function fix(s,a,b){s[a]=Math.max(0,s[a]||0);s[b]=Math.max(0,s[b]||0);if(s[a]>s[b])[s[a],s[b]]=[s[b],s[a]]}
+function launch(){
+  const s=S[cur];let err='';
+  if(cur==2)fix(s,'min','max');
+  if(cur==3||cur==4){
+    if(!s.ops.length)err='Choisissez au moins une opération.';
+    fix(s,'amin','amax');fix(s,'mmin','mmax');
+  }
+  if(cur!=2&&cur!=3&&s.cols.length<2)err='Activez au moins deux couleurs.';
+  if(cur==5&&s.words.length<2)err='Sélectionnez au moins deux mots.';
+  $('#err').textContent=err;
+  if(err)return;
+  save();
+  E={mode:cur,s:{...s},h:[],i:-1,t:0,paused:false,bag:[],recent:[],lastCols:[],n:0,last:null};
+  blank();screen('ex');
+  $('#ex').classList.remove('paused');$('#bPause').textContent='Pause';
+  if(s.fs)goFs();
+  wake();
+  E.t=setTimeout(()=>nav(1),500);
+}
+function stop(to){
+  if(E){clearTimeout(E.t);const m=E.mode;E=null;if(document.fullscreenElement)document.exitFullscreen();to=='home'?screen('home'):openCfg(m)}
+}
+function goFs(){const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen&&d.documentElement.requestFullscreen().catch(()=>{})}
+
+/* commandes discrètes */
+let idle;
+function wake(){const x=$('#ex');x.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>x.classList.add('idle'),2500)}
+['mousemove','touchstart','mousedown'].forEach(ev=>$('#ex').addEventListener(ev,wake,{passive:true}));
+$('#bPause').onclick=togglePause;
+$('#bPrev').onclick=()=>nav(-1);
+$('#bNext').onclick=()=>nav(1);
+$('#bFs').onclick=goFs;
+$('#fsCfg').onclick=goFs;
+$('#bCfg').onclick=()=>stop('cfg');
+$('#bMenu').onclick=()=>stop('home');
+$('#launch').onclick=launch;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur()});
+addEventListener('resize',fit);
+
+/* clavier */
+addEventListener('keydown',e=>{
+  const tag=e.target.tagName,inField=tag=='INPUT'||tag=='SELECT';
+  if(E){
+    if(e.key==' '){e.preventDefault();togglePause()}
+    else if(e.key=='ArrowRight'){nav(1);wake()}
+    else if(e.key=='ArrowLeft'){nav(-1);wake()}
+    else if(e.key=='f'||e.key=='F')goFs();
+    else if(e.key=='Escape'&&!document.fullscreenElement)stop('cfg');
+    return;
+  }
+  if($('#cfg').classList.contains('on')){
+    if(e.key=='Escape')screen('home');
+    else if(e.key==' '&&!inField&&tag!='BUTTON'){e.preventDefault();launch()}
+  }
+});
+</script>
+</body>
+</html>
